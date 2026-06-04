@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Poker CG Tracker Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        
+        html, body {
+            height: 100%; width: 100%; overflow-x: hidden; -webkit-text-size-adjust: 100%;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            padding-bottom: calc(85px + env(safe-area-inset-bottom));
+            -webkit-overflow-scrolling: touch;
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+
+        .card-suit-red { color: #ef4444; }
+        .card-suit-black { color: #1e293b; }
+        .playing-card {
+            display: inline-flex; align-items: center; justify-content: center;
+            background: white; border-radius: 4px; padding: 2px 6px;
+            font-weight: bold; font-size: 1rem; box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+            margin-right: 4px; letter-spacing: -1px;
+        }
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; width: 100%;
+            background: rgba(30, 41, 59, 0.95); backdrop-filter: blur(10px);
+            border-top: 1px solid #334155; display: flex; justify-content: space-around;
+            padding-bottom: env(safe-area-inset-bottom); height: calc(70px + env(safe-area-inset-bottom));
+            z-index: 50;
+        }
+        .nav-item {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            color: #94a3b8; font-size: 0.65rem; transition: color 0.2s; width: 20%; height: 70px; text-align: center;
+        }
+        .nav-item.active { color: #10b981; }
+        .nav-item i { font-size: 1.25rem; margin-bottom: 4px; }
+
+        #toast-container {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            z-index: 100; display: flex; flex-direction: column; gap: 10px; width: 90%; max-width: 400px;
+        }
+        .toast {
+            background: #10b981; color: white; padding: 12px 20px;
+            border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); text-align: center; font-weight: 500;
+            animation: slideDown 0.3s ease-out forwards;
+        }
+        @keyframes slideDown { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.2s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        
+        .tag-btn.active { background-color: #10b981; color: white; border-color: #059669; }
+        .hero-seat-indicator { border: 2px solid #3b82f6; box-shadow: 0 0 10px rgba(59, 130, 246, 0.5); }
+    </style>
+</head>
+<body>
+
+    <header class="bg-slate-800 p-3 sticky top-0 z-40 border-b border-slate-700 shadow-md flex justify-between items-center">
+        <div class="flex flex-col w-1/2">
+            <h1 class="text-base font-bold text-emerald-400 truncate" id="header-venue">Session CG</h1>
+            <span class="text-[10px] text-slate-400" id="header-datetime"></span>
+        </div>
+        <div class="flex flex-col items-end">
+            <div class="text-xs font-bold bg-slate-900 px-3 py-1 rounded-lg border border-slate-600 text-center mb-1" id="header-stakes">
+                -- / --
+            </div>
+            <div class="text-[10px] font-bold" id="header-profit"></div>
+        </div>
+    </header>
+
+    <div id="toast-container"></div>
+
+    <main id="view-session" class="tab-content active p-4">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-bold text-emerald-400"><i class="fa-solid fa-location-dot"></i> Infos Session</h2>
+            <button onclick="openSessionExportModal()" class="bg-indigo-600 text-white text-xs font-bold py-1.5 px-3 rounded-lg shadow"><i class="fa-solid fa-share-nodes"></i> Export Session</button>
+        </div>
+        
+        <div class="bg-slate-800 rounded-xl p-4 mb-4 border border-slate-700 shadow">
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Lieu (Casino, Club...)</label>
+                    <input type="text" id="s-venue" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 text-white" placeholder="Ex: Club Circus, Playground...">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-3 border-t border-slate-700 pt-3 mt-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Date & Heure Début</label>
+                        <input type="datetime-local" id="s-start-time" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 text-white text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Heure Fin (Optionnel)</label>
+                        <input type="time" id="s-end-time" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 text-white text-xs">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 border-t border-slate-700 pt-3 mt-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Cave Initiale (€)</label>
+                        <input type="number" id="s-buyin" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 text-white font-bold text-blue-400" placeholder="Ex: 500" onchange="calculateProfit()">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Caves Recavées (€)</label>
+                        <input type="number" id="s-rebuy" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 text-white" placeholder="Ex: 200" onchange="calculateProfit()">
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-3 items-end">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Cash Out Final (€)</label>
+                        <input type="number" id="s-cashout" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 text-white font-bold text-yellow-400" placeholder="Ex: 1200" onchange="calculateProfit()">
+                    </div>
+                    <div class="bg-slate-900 p-2 rounded-lg border border-slate-600 text-center">
+                        <span class="block text-[10px] text-slate-400">Profit Session</span>
+                        <span id="s-profit-display" class="font-bold text-sm">-- €</span>
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-700 pt-3 mt-3">
+                    <label class="block text-xs text-slate-400 mb-1">Limites (€)</label>
+                    <select id="s-stakes" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 text-white font-bold text-emerald-400">
+                        <option value="1€/2€">1€ / 2€</option>
+                        <option value="2€/4€">2€ / 4€</option>
+                        <option value="5€/5€">5€ / 5€</option>
+                        <option value="5€/10€">5€ / 10€</option>
+                        <option value="10€/20€">10€ / 20€</option>
+                        <option value="Autre">Autre</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Rake & Spécificités</label>
+                    <div class="flex gap-2">
+                        <select id="s-rake" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 text-white text-xs">
+                            <option value="4% Uncapped">4% Uncapped (Standard FR)</option>
+                            <option value="5% Capped">5% Capped</option>
+                            <option value="10% Capped">10% Capped (Basses limites)</option>
+                            <option value="Time Collection">Time Collection</option>
+                        </select>
+                        <button onclick="saveSessionInfo()" class="bg-emerald-600 px-4 rounded-lg text-white font-bold shadow active:scale-95 transition"><i class="fa-solid fa-save"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <h2 class="text-lg font-bold mb-3 mt-6 text-orange-400"><i class="fa-solid fa-temperature-half"></i> Température de la Table</h2>
+        <div class="bg-slate-800 rounded-xl p-4 mb-4 border border-slate-700 shadow">
+            <label class="block text-xs text-slate-400 mb-2">Dynamique globale (Field)</label>
+            <div class="flex flex-wrap gap-2 mb-3" id="field-tags-container">
+                <button class="field-tag-btn bg-slate-900 border border-slate-600 rounded px-2 py-1 text-xs text-slate-300 transition" onclick="toggleFieldTag(this)">Très passif</button>
+                <button class="field-tag-btn bg-slate-900 border border-slate-600 rounded px-2 py-1 text-xs text-slate-300 transition" onclick="toggleFieldTag(this)">Beaucoup de Straddle</button>
+                <button class="field-tag-btn bg-slate-900 border border-slate-600 rounded px-2 py-1 text-xs text-slate-300 transition" onclick="toggleFieldTag(this)">Family Pots (Limp)</button>
+                <button class="field-tag-btn bg-slate-900 border border-slate-600 rounded px-2 py-1 text-xs text-slate-300 transition" onclick="toggleFieldTag(this)">Reg-heavy (Serré)</button>
+                <button class="field-tag-btn bg-slate-900 border border-slate-600 rounded px-2 py-1 text-xs text-slate-300 transition" onclick="toggleFieldTag(this)">Gamble/Baleines</button>
+                <button class="field-tag-btn bg-slate-900 border border-slate-600 rounded px-2 py-1 text-xs text-slate-300 transition" onclick="toggleFieldTag(this)">Peu de 3bet</button>
+            </div>
+            <textarea id="field-notes" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 text-white text-xs outline-none" rows="2" placeholder="Notes sur la table (ex: Le siège 3 dicte l'action, ambiance tendue...)" onblur="saveFieldNotes()"></textarea>
+        </div>
+    </main>
+
+    <main id="view-table" class="tab-content p-4">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-bold text-blue-400 flex items-center gap-2">
+                <i class="fa-solid fa-users-rectangle"></i> Sièges
+            </h2>
+            <div class="flex gap-2">
+                 <button onclick="addSeat()" class="bg-emerald-600 text-white w-8 h-8 rounded-lg shadow font-bold active:scale-95 transition" title="Ajouter un siège"><i class="fa-solid fa-plus"></i></button>
+                 <button onclick="removeSeat()" class="bg-red-600 text-white w-8 h-8 rounded-lg shadow font-bold active:scale-95 transition" title="Retirer un siège"><i class="fa-solid fa-minus"></i></button>
+                 <button onclick="openTableExportModal()" class="bg-indigo-600 text-white text-xs font-bold py-1.5 px-3 rounded-lg shadow ml-2"><i class="fa-solid fa-share-nodes"></i> Export Table</button>
+            </div>
+        </div>
+        <div class="bg-blue-900/30 border border-blue-800 p-2 rounded-lg mb-4 text-xs text-blue-300 text-center">
+            <i class="fa-solid fa-info-circle"></i> Actuellement en <span id="table-format-display" class="font-bold text-white">9-Max</span>. Définissez "Hero" pour vous identifier.
+        </div>
+        <div id="table-seats" class="grid grid-cols-2 gap-3 pb-20"></div>
+    </main>
+
+    <main id="view-hand" class="tab-content p-4 pb-24">
+        <h2 class="text-xl font-bold mb-4 text-red-400"><i class="fa-solid fa-bolt"></i> Action & Board</h2>
+
+        <!-- Etape 1: Sélection des joueurs -->
+        <div class="bg-slate-800 rounded-xl p-4 mb-4 border border-slate-700 shadow-md">
+            <h3 class="font-semibold text-white mb-2"><i class="fa-solid fa-hand-pointer text-slate-400"></i> Qui est dans le coup ?</h3>
+            <p class="text-[10px] text-slate-400 mb-3">Sélectionnez les sièges (y compris vous-même si vous jouez).</p>
+            <div id="hand-seat-selector" class="flex flex-wrap gap-2 mb-2"></div>
+        </div>
+
+        <!-- Etape 2: Positions et Cartes des impliqués -->
+        <div id="active-players-details" class="bg-slate-800 rounded-xl p-4 mb-4 border border-slate-700 shadow-md hidden">
+            <h3 class="font-semibold text-blue-400 mb-3"><i class="fa-solid fa-crosshairs"></i> Positions & Cartes</h3>
+            <div id="active-players-list" class="space-y-3"></div>
+        </div>
+
+        <!-- Etape 3: Séquences d'action (Preflop, Flop, Turn, River) -->
+        <h3 class="font-bold text-blue-400 mb-2 text-xs uppercase tracking-wider mt-6"><i class="fa-solid fa-bars-staggered mr-1"></i> Séquences de Mises</h3>
+        <p class="text-[9px] text-slate-400 mb-3 italic">Touchez un joueur impliqué pour lui assigner une action :</p>
+        
+        <!-- Preflop -->
+        <div class="bg-slate-800 rounded-xl p-3 mb-3 border border-slate-700 shadow-sm">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Preflop</span>
+                <span class="text-[10px] text-yellow-400 font-bold bg-yellow-900/20 px-2 py-0.5 rounded border border-yellow-700/50"><i class="fa-solid fa-coins"></i> Pot: <span id="pot-preflop">0</span>€</span>
+            </div>
+            <div id="log-preflop" class="space-y-1 mb-2"></div>
+            <div id="btn-preflop" class="flex flex-wrap gap-1.5 border-t border-slate-700 pt-2"></div>
+        </div>
+
+        <!-- Flop -->
+        <div class="bg-slate-800 rounded-xl p-3 mb-3 border border-slate-700 shadow-sm">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Flop</span>
+                <span class="text-[10px] text-yellow-400 font-bold bg-yellow-900/20 px-2 py-0.5 rounded border border-yellow-700/50"><i class="fa-solid fa-coins"></i> Pot: <span id="pot-flop">0</span>€</span>
+            </div>
+            <input type="text" id="board-flop" class="w-full bg-slate-900 border border-slate-600 rounded p-2 text-white uppercase outline-none mb-1 text-xs font-bold card-input" placeholder="Cartes Flop (ex: Ah Ks 2d)" oninput="handleCardInput(this, 'flop-preview')">
+            <div id="flop-preview" class="min-h-[24px] mb-2"></div>
+            <div id="log-flop" class="space-y-1 mb-2"></div>
+            <div id="btn-flop" class="flex flex-wrap gap-1.5 border-t border-slate-700 pt-2"></div>
+        </div>
+
+        <!-- Turn -->
+        <div class="bg-slate-800 rounded-xl p-3 mb-3 border border-slate-700 shadow-sm">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Turn</span>
+                <span class="text-[10px] text-yellow-400 font-bold bg-yellow-900/20 px-2 py-0.5 rounded border border-yellow-700/50"><i class="fa-solid fa-coins"></i> Pot: <span id="pot-turn">0</span>€</span>
+            </div>
+            <input type="text" id="board-turn" class="w-full bg-slate-900 border border-slate-600 rounded p-2 text-white uppercase outline-none mb-1 text-xs font-bold card-input" placeholder="Carte Turn" oninput="handleCardInput(this, 'turn-preview')">
+            <div id="turn-preview" class="min-h-[24px] mb-2"></div>
+            <div id="log-turn" class="space-y-1 mb-2"></div>
+            <div id="btn-turn" class="flex flex-wrap gap-1.5 border-t border-slate-700 pt-2"></div>
+        </div>
+
+        <!-- River -->
+        <div class="bg-slate-800 rounded-xl p-3 mb-4 border border-slate-700 shadow-sm">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">River</span>
+                <span class="text-[10px] text-yellow-400 font-bold bg-yellow-900/20 px-2 py-0.5 rounded border border-yellow-700/50"><i class="fa-solid fa-coins"></i> Pot: <span id="pot-river">0</span>€</span>
+            </div>
+            <input type="text" id="board-river" class="w-full bg-slate-900 border border-slate-600 rounded p-2 text-white uppercase outline-none mb-1 text-xs font-bold card-input" placeholder="Carte River" oninput="handleCardInput(this, 'river-preview')">
+            <div id="river-preview" class="min-h-[24px] mb-2"></div>
+            <div id="log-river" class="space-y-1 mb-2"></div>
+            <div id="btn-river" class="flex flex-wrap gap-1.5 border-t border-slate-700 pt-2"></div>
+        </div>
+
+        <!-- Etape 4: Tells & Conclusion -->
+        <div class="bg-slate-800 rounded-xl p-4 mb-6 border border-slate-700 shadow-md">
+            <h3 class="font-semibold text-purple-400 mb-3"><i class="fa-solid fa-brain"></i> Tells & Showdown</h3>
+            
+            <p class="text-[10px] text-slate-400 mb-2 uppercase tracking-wider">Caro (Force / Faiblesse)</p>
+            <div class="flex flex-wrap gap-2 mb-3">
+                <button type="button" class="hand-tell-btn bg-slate-900 border border-slate-600 rounded px-2 py-1 text-[10px] text-slate-300" onclick="toggleHandTell(this)">💪 Mains tremblantes (Force)</button>
+                <button type="button" class="hand-tell-btn bg-slate-900 border border-slate-600 rounded px-2 py-1 text-[10px] text-slate-300" onclick="toggleHandTell(this)">💪 Soupir / "Triste" (Force)</button>
+                <button type="button" class="hand-tell-btn bg-slate-900 border border-slate-600 rounded px-2 py-1 text-[10px] text-slate-300" onclick="toggleHandTell(this)">💪 Regarde ses jetons direct (Force)</button>
+                <button type="button" class="hand-tell-btn bg-slate-900 border border-slate-600 rounded px-2 py-1 text-[10px] text-slate-300" onclick="toggleHandTell(this)">👎 Fixe le board intensément (Faible)</button>
+            </div>
+
+            <p class="text-[10px] text-slate-400 mb-2 uppercase tracking-wider">Elwood (Timing / Posture)</p>
+            <div class="flex flex-wrap gap-2 mb-4">
+                <button type="button" class="hand-tell-btn bg-slate-900 border border-slate-600 rounded px-2 py-1 text-[10px] text-slate-300" onclick="toggleHandTell(this)">🧊 Fige sa posture / Statue (Bluff)</button>
+                <button type="button" class="hand-tell-btn bg-slate-900 border border-slate-600 rounded px-2 py-1 text-[10px] text-slate-300" onclick="toggleHandTell(this)">🧊 Arrête de respirer / mâcher (Bluff)</button>
+                <button type="button" class="hand-tell-btn bg-slate-900 border border-slate-600 rounded px-2 py-1 text-[10px] text-slate-300" onclick="toggleHandTell(this)">⏱️ Snap Call (Draw / Main Moyenne)</button>
+                <button type="button" class="hand-tell-btn bg-slate-900 border border-slate-600 rounded px-2 py-1 text-[10px] text-slate-300" onclick="toggleHandTell(this)">⏱️ Tank extrêmement long</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 mb-3">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Conclusion</label>
+                    <select id="hand-conclusion" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2.5 text-white text-xs font-bold outline-none">
+                        <option value="Inconnu">Pas de showdown</option>
+                        <option value="Value">Main Forte (Value)</option>
+                        <option value="Bluff">Bluff avéré (Air)</option>
+                        <option value="Draw">Tirage raté / Semi-bluff</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-wider">Pot Final Total (€)</label>
+                    <input type="number" id="final-pot" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2.5 text-yellow-400 font-bold outline-none text-sm">
+                </div>
+            </div>
+            
+            <textarea id="extra-notes" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 text-white text-sm outline-none" rows="2" placeholder="Notes stratégiques de la main..."></textarea>
+        </div>
+
+        <button id="save-hand-btn" onclick="saveHand()" class="w-full bg-gradient-to-r from-red-600 to-red-800 text-white font-bold py-4 rounded-xl shadow-lg mb-8 active:scale-95 transition-transform text-lg uppercase tracking-wide disabled:opacity-50 disabled:cursor-not-allowed"><i class="fa-solid fa-save"></i> Enregistrer la main</button>
+    </main>
+
+    <main id="view-history" class="tab-content p-4 pb-24">
+        <h2 class="text-xl font-bold mb-4 flex justify-between items-center text-yellow-400">
+            <span><i class="fa-solid fa-book-journal-whills"></i> Historique</span>
+            <button onclick="openExportModal()" class="bg-indigo-600 text-white text-xs font-bold py-2 px-3 rounded-lg shadow"><i class="fa-solid fa-share-nodes"></i> Exporter Mains</button>
+        </h2>
+        <div id="hands-list" class="space-y-4 mb-8"></div>
+        <button onclick="clearAllData()" class="w-full border border-red-500 text-red-500 hover:bg-red-500 hover:text-white py-3 rounded-xl transition font-medium mt-8"><i class="fa-solid fa-power-off"></i> Fin de session (Effacer)</button>
+    </main>
+
+    <main id="view-carnet" class="tab-content p-4 pb-24">
+        <h2 class="text-xl font-bold mb-4 text-pink-400 flex justify-between items-center">
+            <span><i class="fa-solid fa-address-book"></i> Carnet de Regs</span>
+            <div class="flex gap-2">
+                <button onclick="document.getElementById('import-carnet-file').click()" class="bg-slate-700 text-slate-300 text-xs font-bold py-1.5 px-2 rounded hover:bg-slate-600"><i class="fa-solid fa-upload"></i> Import</button>
+                <button onclick="exportCarnetCSV()" class="bg-emerald-700 text-white text-xs font-bold py-1.5 px-2 rounded hover:bg-emerald-600"><i class="fa-solid fa-download"></i> Export</button>
+            </div>
+        </h2>
+        
+        <input type="file" id="import-carnet-file" class="hidden" accept=".csv" onchange="handleImportCarnet(event)">
+
+        <div class="relative mb-4">
+            <i class="fa-solid fa-search absolute left-3 top-3 text-slate-400"></i>
+            <input type="text" id="search-carnet" class="w-full bg-slate-800 border border-slate-600 rounded-lg py-2 pl-9 pr-3 text-white outline-none" placeholder="Chercher un joueur..." oninput="renderCarnet()">
+        </div>
+
+        <div id="carnet-list" class="space-y-3 mb-8"></div>
+    </main>
+
+    <!-- Modal : Player Editor -->
+    <div id="player-modal" class="fixed inset-0 bg-black bg-opacity-80 z-50 hidden flex items-center justify-center p-2 backdrop-blur-sm">
+        <div class="bg-slate-800 rounded-xl w-full max-w-sm flex flex-col max-h-[90dvh] border border-slate-600 shadow-2xl">
+            <div class="p-4 bg-slate-700 flex justify-between items-center border-b border-slate-600 shrink-0 rounded-t-xl">
+                <h3 class="font-bold text-lg text-white" id="modal-title">Éditer Siège</h3>
+                <button onclick="closePlayerModal()" class="text-slate-300 hover:text-white text-3xl px-2 leading-none">&times;</button>
+            </div>
+            
+            <div class="p-4 space-y-4 overflow-y-auto overscroll-contain flex-grow pb-8">
+                <input type="hidden" id="modal-seat-id">
+                
+                <div class="bg-blue-900/40 p-3 rounded-lg border border-blue-800 flex justify-between items-center">
+                    <span class="text-sm font-bold text-blue-300"><i class="fa-solid fa-user-shield"></i> C'est moi (Hero)</span>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="modal-is-hero" class="sr-only peer">
+                        <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                    </label>
+                </div>
+
+                <div class="relative">
+                    <label class="block text-xs text-emerald-400 font-bold mb-1"><i class="fa-solid fa-address-book"></i> Chercher dans le Carnet</label>
+                    <input type="text" id="modal-search-db" class="w-full bg-slate-900 border border-slate-600 rounded p-2 text-white text-sm outline-none" placeholder="Taper un nom..." oninput="searchKnownPlayer(this.value)">
+                    <div id="modal-db-results" class="absolute w-full bg-slate-700 border border-slate-600 rounded mt-1 hidden z-20 max-h-40 overflow-y-auto"></div>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Nom / Description</label>
+                    <input type="text" id="modal-alias" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 text-white font-bold text-lg outline-none">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Stack (€)</label>
+                        <input type="number" id="modal-stack" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 text-white text-yellow-400 font-bold outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Profil Base</label>
+                        <select id="modal-profile" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 text-white outline-none">
+                            <option value="UNKNOWN">Inconnu</option><option value="FISH">🐟 Baleine/Fish</option><option value="TAG">🎯 TAG (Serré)</option><option value="LAG">🔥 LAG (Large)</option><option value="CS">📞 Calling Station</option><option value="MANIAC">🧨 Maniac/Spewy</option><option value="NIT">🪨 Nit (Roc)</option><option value="REG">🦈 Reg de la limite</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Tags Rapides (1 clic)</label>
+                    <div class="flex flex-wrap gap-1" id="modal-tags"></div>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Observations (Vu :)</label>
+                    <textarea id="modal-obs" class="w-full bg-slate-900 border border-slate-600 rounded p-2 text-white text-xs outline-none" rows="2" placeholder="- Straddle souvent..."></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Adaptation stratégique</label>
+                    <textarea id="modal-adapt" class="w-full bg-slate-900 border border-slate-600 rounded p-2 text-white text-xs outline-none" rows="2" placeholder="- Value très cher..."></textarea>
+                </div>
+
+                <div class="flex items-center gap-2 mt-2 bg-slate-900 p-2 rounded border border-slate-700">
+                    <input type="checkbox" id="modal-save-db" class="w-4 h-4 rounded accent-emerald-500" checked>
+                    <label for="modal-save-db" class="text-xs text-slate-300">Mettre à jour le Carnet</label>
+                </div>
+
+                <button onclick="savePlayer()" class="w-full bg-gradient-to-r from-emerald-600 to-emerald-800 text-white py-4 mt-4 rounded-xl font-bold shadow-lg text-lg active:scale-95 transition-transform"><i class="fa-solid fa-check"></i> Valider Siège</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal : Action In-Game -->
+    <div id="action-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[60] hidden flex items-center justify-center p-4">
+        <div class="bg-slate-800 rounded-xl w-full max-w-xs border border-slate-600 shadow-2xl p-4">
+            <h3 class="font-black text-sm text-white uppercase tracking-wider mb-3 text-center border-b border-slate-600 pb-2" id="action-modal-title">Action</h3>
+            <input type="hidden" id="action-modal-player">
+            <input type="hidden" id="action-modal-street">
+            
+            <div class="grid grid-cols-3 gap-2 mb-4">
+                <button type="button" onclick="selectActionType('Fold')" class="action-type-btn bg-slate-900 border border-slate-600 text-slate-300 py-2 rounded text-xs font-bold transition">Fold</button>
+                <button type="button" onclick="selectActionType('Check')" class="action-type-btn bg-slate-900 border border-slate-600 text-slate-300 py-2 rounded text-xs font-bold transition">Check</button>
+                <button type="button" onclick="selectActionType('Call')" class="action-type-btn bg-slate-900 border border-slate-600 text-slate-300 py-2 rounded text-xs font-bold transition">Call</button>
+                <button type="button" onclick="selectActionType('Open')" class="action-type-btn bg-slate-900 border border-slate-600 text-slate-300 py-2 rounded text-xs font-bold transition">Open</button>
+                <button type="button" onclick="selectActionType('Bet')" class="action-type-btn bg-slate-900 border border-slate-600 text-slate-300 py-2 rounded text-xs font-bold transition">Bet</button>
+                <button type="button" onclick="selectActionType('Raise')" class="action-type-btn bg-slate-900 border border-slate-600 text-slate-300 py-2 rounded text-xs font-bold transition">Raise</button>
+                <button type="button" onclick="selectActionType('All-in')" class="action-type-btn bg-slate-900 border border-slate-600 text-slate-300 py-2 rounded text-xs font-bold transition col-span-3">All-in</button>
+            </div>
+
+            <div id="action-amount-container" class="mb-4 hidden">
+                <label class="block text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-wider">Montant (€)</label>
+                <input type="number" id="action-modal-amount" class="w-full bg-slate-900 border border-slate-600 rounded p-2.5 text-white font-bold outline-none text-center" placeholder="0">
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="closeActionModal()" class="w-1/3 bg-slate-700 text-slate-300 py-2 rounded font-bold text-xs uppercase tracking-wide">Annuler</button>
+                <button onclick="confirmAction()" class="w-2/3 bg-emerald-600 text-white py-2 rounded font-bold text-xs uppercase tracking-wide">Valider</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export Modals -->
+    <div id="export-modal" class="fixed inset-0 bg-black bg-opacity-80 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-slate-800 rounded-xl w-full max-w-sm border border-slate-600 shadow-2xl p-4">
+            <div class="flex justify-between items-center border-b border-slate-600 pb-2 mb-4">
+                <h3 class="font-bold text-lg text-white"><i class="fa-solid fa-share-nodes"></i> Exporter Mains</h3>
+                <button onclick="closeExportModal()" class="text-slate-300 hover:text-white text-3xl px-2 leading-none">&times;</button>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Format d'export</label>
+                    <select id="export-format" class="w-full bg-slate-900 border border-slate-600 rounded p-2 text-white outline-none">
+                        <option value="markdown">Markdown (NotebookLM)</option><option value="csv">Tableur (CSV)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Quelles mains ?</label>
+                    <select id="export-scope" class="w-full bg-slate-900 border border-slate-600 rounded p-2 text-white outline-none" onchange="toggleExportCount(this)">
+                        <option value="all">Toutes les mains</option><option value="last_x">Les X dernières mains</option>
+                    </select>
+                </div>
+                <div id="export-count-container" class="hidden">
+                    <label class="block text-xs text-slate-400 mb-1">Nombre de mains</label>
+                    <input type="number" id="export-count" class="w-full bg-slate-900 border border-slate-600 rounded p-2 text-white outline-none" value="5" min="1">
+                </div>
+                <button onclick="executeExport()" class="w-full bg-indigo-600 text-white py-3 rounded-lg font-bold shadow mt-2"><i class="fa-solid fa-copy"></i> Exporter</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="session-export-modal" class="fixed inset-0 bg-black bg-opacity-80 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-slate-800 rounded-xl w-full max-w-sm border border-slate-600 shadow-2xl p-4">
+            <div class="flex justify-between items-center border-b border-slate-600 pb-2 mb-4">
+                <h3 class="font-bold text-lg text-white"><i class="fa-solid fa-share-nodes"></i> Exporter Bilan Session</h3>
+                <button onclick="closeSessionExportModal()" class="text-slate-300 hover:text-white text-3xl px-2 leading-none">&times;</button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Format d'export</label>
+                    <select id="session-export-format" class="w-full bg-slate-900 border border-slate-600 rounded p-2 text-white outline-none">
+                        <option value="markdown">Markdown (NotebookLM)</option><option value="csv">Ligne de Tableur (CSV)</option>
+                    </select>
+                </div>
+                <button onclick="executeSessionExport()" class="w-full bg-emerald-600 text-white py-3 rounded-lg font-bold shadow mt-2"><i class="fa-solid fa-copy"></i> Copier le Bilan</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="table-export-modal" class="fixed inset-0 bg-black bg-opacity-80 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-slate-800 rounded-xl w-full max-w-sm border border-slate-600 shadow-2xl p-4">
+            <div class="flex justify-between items-center border-b border-slate-600 pb-2 mb-4">
+                <h3 class="font-bold text-lg text-white"><i class="fa-solid fa-users-viewfinder"></i> Exporter Info Table</h3>
+                <button onclick="closeTableExportModal()" class="text-slate-300 hover:text-white text-3xl px-2 leading-none">&times;</button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Format d'export</label>
+                    <select id="table-export-format" class="w-full bg-slate-900 border border-slate-600 rounded p-2 text-white outline-none">
+                        <option value="markdown">Markdown Structuré</option><option value="csv">Données Brutes (CSV)</option>
+                    </select>
+                </div>
+                <button onclick="executeTableExport()" class="w-full bg-blue-600 text-white py-3 rounded-lg font-bold shadow mt-2"><i class="fa-solid fa-copy"></i> Copier infos Table</button>
+            </div>
+        </div>
+    </div>
+
+    <nav class="bottom-nav">
+        <button class="nav-item" onclick="switchTab('view-session', this)"><i class="fa-solid fa-location-dot"></i><span>Session</span></button>
+        <button class="nav-item" onclick="switchTab('view-table', this)"><i class="fa-solid fa-users-rectangle"></i><span>Table</span></button>
+        <button class="nav-item active" onclick="switchTab('view-hand', this)"><i class="fa-solid fa-bolt text-red-500"></i><span class="text-white">Main</span></button>
+        <button class="nav-item" onclick="switchTab('view-history', this)"><i class="fa-solid fa-book-journal-whills"></i><span>Histo</span></button>
+        <button class="nav-item" onclick="switchTab('view-carnet', this)"><i class="fa-solid fa-address-book"></i><span>Carnet</span></button>
+    </nav>
+
+    <script>
+        const AVAILABLE_TAGS = ['Calling Station', 'Nit', 'Reg solide', 'Gambler/Baleine', 'Spewy', 'Tilt rapide', 'Bluffeur', 'Serré Postflop', 'Aime Straddle'];
+
+        let appState = {
+            venue: "", stakes: "2€/4€", rake: "4% Uncapped", seatCount: 9, fieldTags: [], fieldNotes: "",
+            startTime: "", endTime: "", buyin: null, rebuy: null, cashout: null, profit: null,
+            heroSeat: null, players: [], hands: []
+        };
+
+        // State action par rue
+        let currentHandState = { actions: { preflop: [], flop: [], turn: [], river: [] } };
+        let actionModalTarget = { player: '', street: '' };
+        let selectedActionType = '';
+
+        let knownPlayersDB = [];
+        let activeHandPlayers = new Set();
+        let activeHandTells = new Set();
+        let currentModalTags = new Set();
+
+        function initApp() {
+            const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            loadState();
+            if(!appState.startTime) appState.startTime = now.toISOString().slice(0,16);
+            if(!appState.seatCount) appState.seatCount = 9; // Par defaut 9 sieges
+            
+            loadKnownPlayersDB();
+            ensurePlayersMatchSeatCount();
+            updateHeader();
+            populateSessionTab();
+            renderTableSeats();
+            renderHandSeatSelector();
+            renderHistory();
+            renderCarnet();
+            
+            setInterval(updateHeaderTime, 60000); updateHeaderTime();
+        }
+
+        function loadState() {
+            const saved = localStorage.getItem('pokerCGTrackerState_v4');
+            if (saved) { try { appState = JSON.parse(saved); if(!appState.fieldTags) appState.fieldTags = []; if(!appState.seatCount) appState.seatCount = appState.format || 9; } catch (e) {} }
+        }
+        function saveStateToLocal() { localStorage.setItem('pokerCGTrackerState_v4', JSON.stringify(appState)); }
+        function loadKnownPlayersDB() { const saved = localStorage.getItem('pokerCG_KnownPlayers'); if(saved) { try { knownPlayersDB = JSON.parse(saved); } catch(e) {} } }
+        function saveKnownPlayersDB() { localStorage.setItem('pokerCG_KnownPlayers', JSON.stringify(knownPlayersDB)); }
+
+        function switchTab(tabId, btnElement) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            
+            document.querySelectorAll('.nav-item').forEach(el => { el.classList.remove('active'); if(el.querySelector('span').innerText === 'Main') el.querySelector('span').classList.remove('text-white'); });
+            if(btnElement) { btnElement.classList.add('active'); if(btnElement.querySelector('span').innerText === 'Main') btnElement.querySelector('span').classList.add('text-white'); }
+            
+            if(tabId === 'view-hand') { renderHandSeatSelector(); }
+            if(tabId === 'view-history') renderHistory();
+            if(tabId === 'view-carnet') renderCarnet();
+            if(tabId === 'view-session') calculateProfit();
+            window.scrollTo(0,0);
+        }
+
+        function showToast(message) {
+            const container = document.getElementById('toast-container'); const toast = document.createElement('div');
+            toast.className = 'toast'; toast.innerHTML = `<i class="fa-solid fa-check-circle"></i> ${message}`; container.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 2500);
+        }
+
+        /* --- SESSION TAB --- */
+        function populateSessionTab() {
+            document.getElementById('s-venue').value = appState.venue; document.getElementById('s-stakes').value = appState.stakes;
+            document.getElementById('s-rake').value = appState.rake; document.getElementById('field-notes').value = appState.fieldNotes || "";
+            document.getElementById('s-start-time').value = appState.startTime || ""; document.getElementById('s-end-time').value = appState.endTime || "";
+            document.getElementById('s-buyin').value = appState.buyin || ""; document.getElementById('s-rebuy').value = appState.rebuy || "";
+            document.getElementById('s-cashout').value = appState.cashout || "";
+            document.querySelectorAll('.field-tag-btn').forEach(btn => { if(appState.fieldTags.includes(btn.textContent)) btn.classList.add('active'); else btn.classList.remove('active'); });
+            calculateProfit();
+        }
+
+        function calculateProfit() {
+            const buyin = parseFloat(document.getElementById('s-buyin').value) || 0; const rebuy = parseFloat(document.getElementById('s-rebuy').value) || 0;
+            const cashoutStr = document.getElementById('s-cashout').value;
+            const displayEl = document.getElementById('s-profit-display'); const headerProfitEl = document.getElementById('header-profit');
+            if (cashoutStr === "") {
+                appState.profit = null; displayEl.textContent = "En cours..."; displayEl.className = "font-bold text-sm text-slate-400"; headerProfitEl.textContent = "";
+            } else {
+                const profit = parseFloat(cashoutStr) - (buyin + rebuy); appState.profit = profit;
+                const sign = profit > 0 ? "+" : ""; const colorClass = profit > 0 ? "text-emerald-400" : (profit < 0 ? "text-red-400" : "text-slate-300");
+                displayEl.textContent = `${sign}${profit} €`; displayEl.className = `font-bold text-sm ${colorClass}`;
+                headerProfitEl.textContent = `P: ${sign}${profit}€`; headerProfitEl.className = `text-[10px] font-bold ${colorClass}`;
+            }
+        }
+
+        function saveSessionInfo() {
+            appState.venue = document.getElementById('s-venue').value; appState.stakes = document.getElementById('s-stakes').value;
+            appState.rake = document.getElementById('s-rake').value; appState.startTime = document.getElementById('s-start-time').value;
+            appState.endTime = document.getElementById('s-end-time').value; appState.buyin = parseFloat(document.getElementById('s-buyin').value) || null;
+            appState.rebuy = parseFloat(document.getElementById('s-rebuy').value) || null;
+            const cashoutVal = document.getElementById('s-cashout').value; appState.cashout = cashoutVal !== "" ? parseFloat(cashoutVal) : null;
+            calculateProfit(); saveStateToLocal(); updateHeader(); showToast("Infos Cash Game enregistrées");
+        }
+
+        function toggleFieldTag(btn) {
+            const tag = btn.textContent; if(appState.fieldTags.includes(tag)) { appState.fieldTags = appState.fieldTags.filter(t => t !== tag); btn.classList.remove('active'); } 
+            else { appState.fieldTags.push(tag); btn.classList.add('active'); } saveStateToLocal();
+        }
+        function saveFieldNotes() { appState.fieldNotes = document.getElementById('field-notes').value; saveStateToLocal(); }
+
+        function formatDateTimeShort(isoString) {
+            if(!isoString) return ""; const d = new Date(isoString);
+            return `${d.getDate().toString().padStart(2,'0')}/${(d.getMonth()+1).toString().padStart(2,'0')} ${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`;
+        }
+        function updateHeaderTime() { document.getElementById('header-datetime').textContent = `${formatDateTimeShort(appState.startTime)} - En cours`; }
+        function updateHeader() { document.getElementById('header-venue').textContent = appState.venue || "Session CG"; document.getElementById('header-stakes').textContent = appState.stakes; calculateProfit(); updateHeaderTime(); }
+
+        function ensurePlayersMatchSeatCount() {
+            if(appState.players.length > appState.seatCount) {
+                appState.players = appState.players.slice(0, appState.seatCount);
+            } else {
+                while(appState.players.length < appState.seatCount) {
+                    let i = appState.players.length;
+                    appState.players.push({ seat: i + 1, alias: `Siège ${i+1}`, stack: 0, profile: 'UNKNOWN' });
+                }
+            }
+            document.getElementById('table-format-display').innerText = `${appState.seatCount}-Max`;
+        }
+
+        function addSeat() {
+            if(appState.seatCount < 10) {
+                appState.seatCount++;
+                ensurePlayersMatchSeatCount(); saveStateToLocal(); renderTableSeats(); renderHandSeatSelector();
+                showToast(`Siège ajouté (Table ${appState.seatCount}-Max)`);
+            } else showToast("Maximum 10 sièges.");
+        }
+
+        function removeSeat() {
+            if(appState.seatCount > 2) {
+                appState.seatCount--;
+                if(appState.heroSeat > appState.seatCount) appState.heroSeat = null;
+                activeHandPlayers.delete(appState.seatCount + 1);
+                ensurePlayersMatchSeatCount(); saveStateToLocal(); renderTableSeats(); renderHandSeatSelector();
+                showToast(`Siège retiré (Table ${appState.seatCount}-Max)`);
+            } else showToast("Minimum 2 sièges (Heads-Up).");
+        }
+
+        function getProfileBadge(profile) {
+            const badges = { 'FISH': 'bg-blue-500', 'TAG': 'bg-emerald-500', 'LAG': 'bg-orange-500', 'CS': 'bg-purple-500', 'MANIAC': 'bg-red-500', 'NIT': 'bg-slate-500', 'REG': 'bg-indigo-500', 'UNKNOWN': 'bg-slate-700' };
+            return `<span class="text-[10px] px-2 py-0.5 rounded-full text-white font-bold ${badges[profile] || badges.UNKNOWN}">${profile}</span>`;
+        }
+
+        function renderTableSeats() {
+            const container = document.getElementById('table-seats'); container.innerHTML = '';
+            appState.players.forEach(p => {
+                const isHero = (p.seat === appState.heroSeat); const div = document.createElement('div');
+                div.className = `bg-slate-800 p-3 rounded-xl border ${isHero ? 'border-blue-500 hero-seat-indicator' : 'border-slate-700'} shadow-sm cursor-pointer active:bg-slate-700 transition`;
+                div.onclick = () => openPlayerModal(p.seat);
+                div.innerHTML = `<div class="flex justify-between items-start mb-1"><span class="text-[10px] font-bold ${isHero ? 'text-blue-300 bg-blue-900' : 'text-slate-400 bg-slate-900'} px-1.5 py-0.5 rounded">S${p.seat} ${isHero ? '<i class="fa-solid fa-star"></i>' : ''}</span>${getProfileBadge(p.profile)}</div><div class="font-bold text-sm truncate text-white mt-1">${p.alias}</div><div class="text-xs text-yellow-400 mt-1 font-semibold"><i class="fa-solid fa-coins"></i> ${p.stack || 0}€</div>`;
+                container.appendChild(div);
+            });
+        }
+
+        /* --- PLAYER MODAL --- */
+        function openPlayerModal(seatNum) {
+            const player = appState.players.find(p => p.seat === seatNum); if(!player) return;
+            document.getElementById('modal-title').textContent = `Siège ${seatNum}`; document.getElementById('modal-seat-id').value = seatNum;
+            document.getElementById('modal-alias').value = player.alias === `Siège ${seatNum}` ? '' : player.alias;
+            document.getElementById('modal-stack').value = player.stack || ''; document.getElementById('modal-is-hero').checked = (appState.heroSeat === seatNum);
+            document.getElementById('modal-search-db').value = ''; document.getElementById('modal-db-results').classList.add('hidden');
+            const kp = knownPlayersDB.find(k => k.alias.toLowerCase() === player.alias.toLowerCase());
+            if(kp && player.alias !== `Siège ${seatNum}`) fillModalWithDBPlayer(kp);
+            else {
+                document.getElementById('modal-profile').value = player.profile || 'UNKNOWN'; currentModalTags.clear();
+                document.getElementById('modal-obs').value = ''; document.getElementById('modal-adapt').value = ''; renderModalTags();
+            }
+            document.getElementById('player-modal').classList.remove('hidden');
+        }
+        function closePlayerModal() { document.getElementById('player-modal').classList.add('hidden'); }
+
+        function searchKnownPlayer(val) {
+            const resContainer = document.getElementById('modal-db-results'); if(!val || val.length < 2) { resContainer.classList.add('hidden'); return; }
+            const results = knownPlayersDB.filter(k => k.alias.toLowerCase().includes(val.toLowerCase())).slice(0, 5);
+            if(results.length > 0) { resContainer.innerHTML = results.map(k => `<div class="p-2 border-b border-slate-600 cursor-pointer hover:bg-slate-600 text-sm text-white" onclick="selectDBPlayer('${k.alias.replace(/'/g, "\\'")}')">${k.alias} <span class="text-[10px] text-slate-400">(${k.profile})</span></div>`).join(''); resContainer.classList.remove('hidden'); } 
+            else resContainer.classList.add('hidden');
+        }
+        function selectDBPlayer(alias) { const kp = knownPlayersDB.find(k => k.alias === alias); if(kp) fillModalWithDBPlayer(kp); document.getElementById('modal-search-db').value = ''; document.getElementById('modal-db-results').classList.add('hidden'); }
+        function fillModalWithDBPlayer(kp) { document.getElementById('modal-alias').value = kp.alias; document.getElementById('modal-profile').value = kp.profile || 'UNKNOWN'; currentModalTags = new Set(kp.tags || []); document.getElementById('modal-obs').value = kp.observations || ''; document.getElementById('modal-adapt').value = kp.adaptations || ''; renderModalTags(); }
+        function renderModalTags() { const container = document.getElementById('modal-tags'); container.innerHTML = AVAILABLE_TAGS.map(tag => { const isActive = currentModalTags.has(tag); return `<button type="button" class="tag-btn text-[10px] px-2 py-1 rounded border transition ${isActive ? 'active' : 'bg-slate-800 border-slate-600 text-slate-300'}" onclick="toggleModalTag('${tag}')">${tag}</button>`; }).join(''); }
+        function toggleModalTag(tag) { if(currentModalTags.has(tag)) currentModalTags.delete(tag); else currentModalTags.add(tag); renderModalTags(); }
+
+        function savePlayer() {
+            const seatNum = parseInt(document.getElementById('modal-seat-id').value); const player = appState.players.find(p => p.seat === seatNum);
+            if(player) {
+                const aliasVal = document.getElementById('modal-alias').value.trim(); const profileVal = document.getElementById('modal-profile').value; const isHero = document.getElementById('modal-is-hero').checked;
+                if (isHero) appState.heroSeat = seatNum; else if (appState.heroSeat === seatNum) appState.heroSeat = null;
+                player.alias = aliasVal || `Siège ${seatNum}`; player.stack = parseInt(document.getElementById('modal-stack').value) || 0; player.profile = profileVal;
+                if(document.getElementById('modal-save-db').checked && aliasVal && !aliasVal.startsWith('Siège')) {
+                    const existingIdx = knownPlayersDB.findIndex(k => k.alias.toLowerCase() === aliasVal.toLowerCase());
+                    const dbData = { alias: aliasVal, profile: profileVal, tags: Array.from(currentModalTags), observations: document.getElementById('modal-obs').value, adaptations: document.getElementById('modal-adapt').value };
+                    if(existingIdx >= 0) knownPlayersDB[existingIdx] = { ...knownPlayersDB[existingIdx], ...dbData };
+                    else { dbData.id = Date.now(); dbData.handsSeen = 0; knownPlayersDB.push(dbData); }
+                    saveKnownPlayersDB(); showToast("Carnet mis à jour");
+                }
+                saveStateToLocal(); renderTableSeats(); renderHandSeatSelector(); closePlayerModal();
+            }
+        }
+
+        function parseCardsToHTML(inputStr) {
+            if(!inputStr) return '';
+            const regex = /([2-9TJQKA])([scdh])/gi; let result = ''; let match;
+            const suitMap = { 's': { symbol: '♠', class: 'card-suit-black' }, 'c': { symbol: '♣', class: 'card-suit-black' }, 'h': { symbol: '♥', class: 'card-suit-red' }, 'd': { symbol: '♦', class: 'card-suit-red' } };
+            while ((match = regex.exec(inputStr)) !== null) {
+                const val = match[1].toUpperCase(); const suit = match[2].toLowerCase(); const suitData = suitMap[suit];
+                result += `<span class="playing-card ${suitData.class}">${val}${suitData.symbol}</span>`;
+            }
+            return result;
+        }
+
+        // --- VALIDATION STRICTE DES CARTES ---
+        function handleCardInput(element, previewId) {
+            document.getElementById(previewId).innerHTML = parseCardsToHTML(element.value);
+            validateAllCards();
+        }
+
+        function validateAllCards() {
+            const allCardInputs = document.querySelectorAll('.card-input');
+            let usedCards = new Set();
+            let hasDuplicate = false;
+
+            // Reset visual errors
+            allCardInputs.forEach(input => {
+                input.classList.remove('border-red-500', 'ring-1', 'ring-red-500', 'bg-red-900/20');
+            });
+
+            allCardInputs.forEach(input => {
+                const val = input.value;
+                if(!val) return;
+                
+                let currentHasError = false;
+                const matches = val.match(/([2-9TJQKA][scdh])/gi);
+                if(matches) {
+                    matches.forEach(c => {
+                        const normalized = c.toUpperCase();
+                        if(usedCards.has(normalized)) {
+                            hasDuplicate = true;
+                            currentHasError = true;
+                            showToast(`Erreur: La carte ${normalized} est déjà utilisée !`);
+                        } else {
+                            usedCards.add(normalized);
+                        }
+                    });
+                }
+                if(currentHasError) {
+                    input.classList.add('border-red-500', 'ring-1', 'ring-red-500', 'bg-red-900/20');
+                }
+            });
+
+            document.getElementById('save-hand-btn').disabled = hasDuplicate;
+        }
+
+        function getPositionsForTableSize(size) {
+            let pos = [];
+            switch(size) {
+                case 10: pos = ['UTG', 'UTG+1', 'UTG+2', 'MP1', 'MP2', 'HJ', 'CO', 'BTN', 'SB', 'BB']; break;
+                case 9: pos = ['UTG', 'UTG+1', 'MP1', 'MP2', 'HJ', 'CO', 'BTN', 'SB', 'BB']; break;
+                case 8: pos = ['UTG', 'UTG+1', 'MP', 'HJ', 'CO', 'BTN', 'SB', 'BB']; break;
+                case 7: pos = ['UTG', 'MP', 'HJ', 'CO', 'BTN', 'SB', 'BB']; break;
+                case 6: pos = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB']; break;
+                case 5: pos = ['UTG', 'CO', 'BTN', 'SB', 'BB']; break;
+                case 4: pos = ['CO', 'BTN', 'SB', 'BB']; break;
+                case 3: pos = ['BTN', 'SB', 'BB']; break;
+                case 2: pos = ['BTN', 'BB']; break;
+                default: pos = ['BTN', 'BB']; break;
+            }
+            pos.push('STRAD'); // Allow Straddle in CG
+            return pos;
+        }
+
+        function renderHandSeatSelector() {
+            const container = document.getElementById('hand-seat-selector');
+            container.innerHTML = '';
+            
+            appState.players.forEach(p => {
+                const btn = document.createElement('button'); btn.type = "button";
+                const isHero = (p.seat === appState.heroSeat);
+                let displayName = p.alias.startsWith('Siège') ? `S${p.seat}` : p.alias;
+                if(isHero) displayName = `<i class="fa-solid fa-star text-yellow-400"></i> ` + displayName;
+
+                btn.className = `px-3 py-2 text-xs font-bold rounded-lg border transition ${activeHandPlayers.has(p.seat) ? 'bg-blue-600 text-white border-blue-500 shadow-md transform scale-105' : 'bg-slate-700 text-slate-300 border-slate-600'}`;
+                btn.innerHTML = `${displayName} ${p.profile !== 'UNKNOWN' ? `<span class="opacity-70 text-[10px] block">${p.profile}</span>` : ''}`;
+                btn.onclick = () => {
+                    if(activeHandPlayers.has(p.seat)) activeHandPlayers.delete(p.seat); 
+                    else activeHandPlayers.add(p.seat);
+                    renderHandSeatSelector();
+                    renderActivePlayersDetails();
+                    renderActionButtons();
+                };
+                container.appendChild(btn);
+            });
+            renderActivePlayersDetails(); renderActionButtons();
+        }
+
+        function renderActivePlayersDetails() {
+            const container = document.getElementById('active-players-details');
+            const list = document.getElementById('active-players-list');
+            list.innerHTML = '';
+
+            if (activeHandPlayers.size === 0) { container.classList.add('hidden'); validateAllCards(); return; }
+            container.classList.remove('hidden');
+
+            const tablePositions = getPositionsForTableSize(appState.seatCount);
+
+            activeHandPlayers.forEach(seat => {
+                const p = appState.players.find(x => x.seat === seat);
+                const isHero = (p.seat === appState.heroSeat);
+                const displayName = p.alias.startsWith('Siège') ? `S${p.seat}` : p.alias;
+                
+                const defaultPos = isHero ? (tablePositions.includes('BTN') ? 'BTN' : tablePositions[0]) : tablePositions[0];
+                const existingPos = document.getElementById(`pos-s${p.seat}`)?.value || defaultPos;
+                const existingCards = document.getElementById(`cards-s${p.seat}`)?.value || '';
+
+                const optionsHtml = tablePositions.map(posOption => 
+                    `<option value="${posOption}" ${existingPos === posOption ? 'selected' : ''}>${posOption}</option>`
+                ).join('');
+
+                list.innerHTML += `
+                    <div class="bg-slate-900 p-2 rounded border border-slate-700">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs text-white font-bold">${isHero ? '<i class="fa-solid fa-star text-yellow-400"></i> ' : ''}${displayName} <span class="text-slate-400 font-normal">(S${p.seat})</span></span>
+                            <select id="pos-s${p.seat}" class="bg-slate-800 border border-slate-600 rounded p-1 text-white text-[10px] font-bold outline-none">
+                                ${optionsHtml}
+                            </select>
+                        </div>
+                        <input type="text" id="cards-s${p.seat}" value="${existingCards}" class="w-full bg-slate-800 border border-slate-600 rounded p-1 text-white uppercase text-xs card-input outline-none" placeholder="${isHero ? 'Mes cartes (ex: AhKd)' : 'Cartes montrées (ex: TsTh)'}" oninput="handleCardInput(this, 'preview-s${p.seat}')">
+                        <div id="preview-s${p.seat}" class="mt-1 min-h-[20px]">${parseCardsToHTML(existingCards)}</div>
+                    </div>
+                `;
+            });
+            validateAllCards();
+        }
+
+        function renderActionButtons() {
+            const streets = ['preflop', 'flop', 'turn', 'river'];
+            let active = Array.from(activeHandPlayers).map(seat => { 
+                let p = appState.players.find(x => x.seat === seat); 
+                return p ? (p.seat === appState.heroSeat ? 'Hero' : p.alias.startsWith('Siège') ? `S${p.seat}` : p.alias) : `S${seat}`; 
+            });
+            active.sort((a,b) => a === 'Hero' ? -1 : b === 'Hero' ? 1 : 0); // Hero First
+
+            streets.forEach(st => {
+                let c = document.getElementById(`btn-${st}`); if(!c) return;
+                c.innerHTML = active.map(p => `<button type="button" onclick="openActionModal('${p.replace(/'/g, "\\'")}', '${st}')" class="px-2 py-1.5 bg-slate-700 text-slate-300 rounded text-[9px] uppercase tracking-wider font-bold border border-slate-600 hover:bg-slate-600 transition shadow-sm">+ ${p}</button>`).join('');
+            });
+        }
+
+        function openActionModal(player, street) {
+            actionModalTarget = { player, street };
+            document.getElementById('action-modal-player').value = player; document.getElementById('action-modal-street').value = street;
+            document.getElementById('action-modal-title').innerText = `${player} (${street})`;
+            document.getElementById('action-modal-amount').value = ''; selectActionType('');
+            document.getElementById('action-modal').classList.remove('hidden');
+        }
+        function closeActionModal() { document.getElementById('action-modal').classList.add('hidden'); }
+        
+        function selectActionType(type) {
+            selectedActionType = type;
+            document.querySelectorAll('.action-type-btn').forEach(b => {
+                if(b.innerText.trim() === type) { b.classList.remove('bg-slate-900'); b.classList.add('bg-emerald-600', 'text-white'); } 
+                else { b.classList.add('bg-slate-900'); b.classList.remove('bg-emerald-600', 'text-white'); }
+            });
+            if(['Fold', 'Check'].includes(type) || !type) { document.getElementById('action-amount-container').classList.add('hidden'); }
+            else { document.getElementById('action-amount-container').classList.remove('hidden'); document.getElementById('action-modal-amount').focus(); }
+        }
+
+        function confirmAction() {
+            if(!selectedActionType) return showToast("Sélectionne une action");
+            let amt = parseInt(document.getElementById('action-modal-amount').value) || 0;
+            currentHandState.actions[actionModalTarget.street].push({ player: actionModalTarget.player, type: selectedActionType, amount: amt });
+            recalculatePots(); renderActionLogs(); closeActionModal();
+        }
+
+        function removeAction(street, index) { currentHandState.actions[street].splice(index, 1); recalculatePots(); renderActionLogs(); }
+
+        function recalculatePots() {
+            let pf = currentHandState.actions.preflop.reduce((s, a) => s + (a.amount||0), 0);
+            let f = currentHandState.actions.flop.reduce((s, a) => s + (a.amount||0), 0);
+            let t = currentHandState.actions.turn.reduce((s, a) => s + (a.amount||0), 0);
+            let r = currentHandState.actions.river.reduce((s, a) => s + (a.amount||0), 0);
+            
+            document.getElementById('pot-preflop').innerText = pf; document.getElementById('pot-flop').innerText = pf + f;
+            document.getElementById('pot-turn').innerText = pf + f + t; document.getElementById('pot-river').innerText = pf + f + t + r;
+            document.getElementById('final-pot').value = pf + f + t + r;
+        }
+
+        function renderActionLogs() {
+            ['preflop', 'flop', 'turn', 'river'].forEach(st => {
+                let c = document.getElementById(`log-${st}`);
+                c.innerHTML = currentHandState.actions[st].map((a, i) => {
+                    let col = a.player === 'Hero' ? 'text-emerald-400' : 'text-slate-300';
+                    let amtStr = a.amount > 0 ? ` <span class="text-yellow-400 font-bold ml-1">${a.amount}</span>` : '';
+                    return `<div class="text-[10px] bg-slate-900 p-1.5 rounded border border-slate-700 flex justify-between items-center mb-1"><div class="flex items-center"><span class="${col} font-bold mr-2 w-16 truncate">${a.player}</span> <span><span class="text-blue-400 uppercase tracking-wide text-[9px] font-bold">${a.type}</span>${amtStr}</span></div><button onclick="removeAction('${st}', ${i})" class="text-red-500 px-2 rounded border border-red-900/50 bg-red-900/20 active:scale-95 transition-transform"><i class="fa-solid fa-times"></i></button></div>`;
+                }).join('');
+            });
+        }
+
+        function toggleHandTell(btn) {
+            const tell = btn.textContent;
+            if(activeHandTells.has(tell)) { activeHandTells.delete(tell); btn.classList.replace('bg-purple-600', 'bg-slate-900'); btn.classList.replace('text-white', 'text-slate-300'); } 
+            else { activeHandTells.add(tell); btn.classList.replace('bg-slate-900', 'bg-purple-600'); btn.classList.replace('text-slate-300', 'text-white'); }
+        }
+
+        function saveHand() {
+            if(activeHandPlayers.size === 0) { showToast("Sélectionnez au moins un joueur !"); return; }
+            if(document.getElementById('save-hand-btn').disabled) { showToast("Erreur dans les cartes (doublons)."); return; }
+
+            const playersData = [];
+            activeHandPlayers.forEach(seat => {
+                const p = appState.players.find(x => x.seat === seat);
+                const pos = document.getElementById(`pos-s${p.seat}`).value;
+                const cards = document.getElementById(`cards-s${p.seat}`).value.trim();
+                const isHero = (p.seat === appState.heroSeat);
+                
+                if(!isHero) { 
+                    const dbIdx = knownPlayersDB.findIndex(k => k.alias === p.alias);
+                    if(dbIdx >= 0) { knownPlayersDB[dbIdx].handsSeen = (knownPlayersDB[dbIdx].handsSeen || 0) + 1; saveKnownPlayersDB(); }
+                }
+                playersData.push({ seat: p.seat, alias: p.alias, profile: p.profile, isHero: isHero, position: pos, cards: cards });
+            });
+
+            saveSessionInfo(); // Sauvegarde au cas où
+
+            const handData = {
+                id: Date.now(), 
+                timestamp: new Date().toLocaleString(),
+                sessionDate: formatDateTimeShort(appState.startTime),
+                venue: appState.venue, stakes: appState.stakes,
+                tableSize: appState.seatCount,
+                players: playersData,
+                actions_logs: JSON.parse(JSON.stringify(currentHandState.actions)),
+                board: { flop: document.getElementById('board-flop').value, turn: document.getElementById('board-turn').value, river: document.getElementById('board-river').value },
+                pot: document.getElementById('final-pot').value, tells: Array.from(activeHandTells),
+                conclusion: document.getElementById('hand-conclusion').value, notes: document.getElementById('extra-notes').value
+            };
+
+            appState.hands.unshift(handData); saveStateToLocal();
+            showToast("Main sauvegardée !"); resetHandForm(); switchTab('view-history', document.querySelectorAll('.nav-item')[3]);
+        }
+
+        function resetHandForm() {
+            activeHandPlayers.clear(); renderHandSeatSelector();
+            ['board-flop', 'board-turn', 'board-river', 'final-pot', 'extra-notes'].forEach(id => { document.getElementById(id).value = ''; });
+            ['flop-preview', 'turn-preview', 'river-preview'].forEach(id => { document.getElementById(id).innerHTML = ''; });
+            document.getElementById('hand-conclusion').value = 'Inconnu';
+            activeHandTells.clear();
+            document.querySelectorAll('.hand-tell-btn').forEach(btn => { btn.className = 'hand-tell-btn bg-slate-900 border border-slate-600 rounded px-2 py-1 text-[10px] text-slate-300 transition'; });
+            
+            currentHandState = { actions: { preflop: [], flop: [], turn: [], river: [] } };
+            renderActionLogs(); recalculatePots(); validateAllCards();
+        }
+
+        function formatActionString(actionsArray) {
+            if(!actionsArray || actionsArray.length === 0) return '<i>Check/Fold</i>';
+            return actionsArray.map(a => `<span class="${a.player==='Hero'?'text-emerald-400':'text-slate-300'} font-bold">${a.player}</span> <span class="text-blue-400 text-[9px] uppercase">${a.type}</span>${a.amount>0 ? ' <span class="text-yellow-400">'+a.amount+'</span>' : ''}`).join(' <span class="text-slate-600">→</span> ');
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('hands-list'); container.innerHTML = '';
+            if(appState.hands.length === 0) { container.innerHTML = '<p class="text-slate-500 text-center py-8 italic">Aucune main jouée.</p>'; return; }
+
+            appState.hands.forEach(h => {
+                const div = document.createElement('div');
+                div.className = "bg-slate-800 p-4 rounded-xl border border-slate-700 text-sm shadow-md relative";
+                
+                let boardHtml = '';
+                const fullBoard = `${h.board.flop} ${h.board.turn} ${h.board.river}`.trim();
+                if(fullBoard) boardHtml = `<div class="mt-2 p-2 bg-slate-900 rounded-lg border border-slate-700 flex flex-wrap gap-1 items-center"><span class="text-[10px] font-bold text-slate-500 mr-2 uppercase tracking-wide">Board</span> ${parseCardsToHTML(fullBoard)}</div>`;
+
+                let playersHtml = h.players.map(p => {
+                    let text = `<b>${p.position}</b>: ${p.alias} <span class="text-[10px] text-slate-400">(${p.profile})</span>`;
+                    if(p.isHero) text = `<span class="text-emerald-400"><i class="fa-solid fa-star"></i> ${text}</span>`;
+                    if(p.cards) text += ` => ${parseCardsToHTML(p.cards)}`;
+                    return `<div>${text}</div>`;
+                }).join('');
+
+                div.innerHTML = `
+                    <button onclick="exportSingleHand(${h.id})" class="absolute top-3 right-3 text-slate-500 hover:text-indigo-400 transition" title="Copier cette main"><i class="fa-solid fa-copy"></i></button>
+                    <div class="flex justify-between items-start mb-2 border-b border-slate-700 pb-2 pr-8">
+                        <div><span class="font-bold text-yellow-400 text-base">Pot: ${h.pot ? h.pot+'€' : '?'}</span> <span class="text-xs text-slate-500 ml-1">(${h.tableSize || '?'}max)</span></div>
+                        <div class="text-right"><div class="text-[10px] text-slate-500">${h.timestamp}</div></div>
+                    </div>
+                    <div class="mb-2 bg-slate-900/50 p-2 rounded text-xs text-slate-300">
+                        <div class="text-[10px] text-slate-500 uppercase mb-1 font-bold">Impliqués</div>
+                        ${playersHtml}
+                    </div>
+                    
+                    <div class="bg-slate-900 p-2 rounded text-[10px] text-slate-300 space-y-1.5 my-2 border border-slate-700 font-medium leading-relaxed">
+                        <div><span class="text-slate-500 font-bold uppercase text-[9px] block mb-0.5">Preflop</span> ${formatActionString(h.actions_logs?.preflop)}</div>
+                        ${h.board.flop ? `<div><span class="text-slate-500 font-bold uppercase text-[9px] block mb-0.5 mt-1">Flop</span> ${formatActionString(h.actions_logs?.flop)}</div>` : ''}
+                        ${h.board.turn ? `<div><span class="text-slate-500 font-bold uppercase text-[9px] block mb-0.5 mt-1">Turn</span> ${formatActionString(h.actions_logs?.turn)}</div>` : ''}
+                        ${h.board.river ? `<div><span class="text-slate-500 font-bold uppercase text-[9px] block mb-0.5 mt-1">River</span> ${formatActionString(h.actions_logs?.river)}</div>` : ''}
+                    </div>
+
+                    ${boardHtml}
+
+                    ${h.tells.length > 0 || h.notes || h.conclusion !== 'Inconnu' ? `
+                    <div class="mt-2 pt-2 border-t border-slate-700/50">
+                        ${h.tells.length > 0 ? `<div class="text-purple-400 text-xs mb-1"><i class="fa-solid fa-brain"></i> Tells: ${h.tells.join(', ')}</div>` : ''}
+                        ${h.conclusion !== 'Inconnu' ? `<div class="text-emerald-400 text-xs mb-1"><i class="fa-solid fa-magnifying-glass"></i> Conclusion: ${h.conclusion}</div>` : ''}
+                        ${h.notes ? `<div class="text-slate-400 text-[10px] italic">"${h.notes}"</div>` : ''}
+                    </div>` : ''}
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function openExportModal() { document.getElementById('export-modal').classList.remove('hidden'); }
+        function closeExportModal() { document.getElementById('export-modal').classList.add('hidden'); }
+        function toggleExportCount(select) { document.getElementById('export-count-container').classList.toggle('hidden', select.value !== 'last_x'); }
+
+        function openSessionExportModal() { saveSessionInfo(); document.getElementById('session-export-modal').classList.remove('hidden'); }
+        function closeSessionExportModal() { document.getElementById('session-export-modal').classList.add('hidden'); }
+
+        function openTableExportModal() { document.getElementById('table-export-modal').classList.remove('hidden'); }
+        function closeTableExportModal() { document.getElementById('table-export-modal').classList.add('hidden'); }
+
+        function executeExport() {
+            const format = document.getElementById('export-format').value; const scope = document.getElementById('export-scope').value;
+            let handsToExport = [...appState.hands];
+            if (handsToExport.length === 0) { showToast("Aucune donnée."); return; }
+            if (scope === 'last_x') { const count = parseInt(document.getElementById('export-count').value) || 5; handsToExport = handsToExport.slice(0, count); }
+            let output = format === 'csv' ? generateHandsCSV(handsToExport) : generateHandsMarkdown(handsToExport);
+            copyToClipboard(output, "Mains copiées !"); closeExportModal();
+        }
+
+        function exportSingleHand(id) { const hand = appState.hands.find(h => h.id === id); if(hand) copyToClipboard(generateHandsMarkdown([hand]), "Main copiée !"); }
+
+        function executeSessionExport() {
+            const format = document.getElementById('session-export-format').value; let output = "";
+            if (format === 'markdown') {
+                output = `# Bilan Session Cash Game\n- **Lieu:** ${appState.venue || "Non spécifié"}\n- **Date:** ${new Date(appState.startTime).toLocaleString('fr-FR')} -> ${appState.endTime || "En cours"}\n- **Limites:** ${appState.stakes} | **Rake:** ${appState.rake}\n- **Format:** ${appState.seatCount}-Max\n\n## Finances\n- **Investi:** ${(appState.buyin || 0) + (appState.rebuy || 0)}€\n- **Cash Out:** ${appState.cashout || 0}€\n- **Profit:** **${appState.profit>0?'+':''}${appState.profit || 0}€**\n\n`;
+                if(appState.fieldTags.length > 0 || appState.fieldNotes) { output += `## Dynamique\n${appState.fieldTags.length > 0 ? `- Tags: ${appState.fieldTags.join(', ')}\n` : ''}${appState.fieldNotes ? `- Notes: ${appState.fieldNotes}\n` : ''}`; }
+            } else {
+                const totalInvested = (appState.buyin || 0) + (appState.rebuy || 0); const headers = ['Date', 'Lieu', 'Limites', 'Investi', 'Cashout', 'Profit', 'Notes'];
+                const row = [ new Date(appState.startTime).toLocaleDateString('fr-FR'), `"${appState.venue}"`, appState.stakes, totalInvested, appState.cashout || 0, appState.profit || 0, `"${appState.fieldTags.join(', ')}"` ];
+                output = headers.join(',') + '\n' + row.join(',');
+            }
+            copyToClipboard(output, "Bilan copié !"); closeSessionExportModal();
+        }
+
+        function executeTableExport() {
+            const format = document.getElementById('table-export-format').value; let output = ""; const currentDateTime = new Date().toLocaleString('fr-FR');
+            if (format === 'markdown') {
+                output = `## Table (${appState.seatCount}-Max) - ${currentDateTime}\n**Lieu:** ${appState.venue} | **Limites:** ${appState.stakes}\n\n`;
+                appState.players.forEach(p => { const isHero = p.seat === appState.heroSeat ? " **(HERO)**" : ""; output += `- **S${p.seat}:** ${p.alias}${isHero} | Stack: ${p.stack}€ | Profil: ${p.profile}\n`; });
+            } else {
+                const headers = ['Date', 'Lieu', 'Siege', 'Alias', 'IsHero', 'Stack', 'Profil']; output = headers.join(',') + '\n';
+                appState.players.forEach(p => { const row = [ currentDateTime, `"${appState.venue}"`, p.seat, `"${p.alias}"`, p.seat === appState.heroSeat ? "OUI" : "NON", p.stack, p.profile ]; output += row.join(',') + '\n'; });
+            }
+            copyToClipboard(output, "Infos copiées !"); closeTableExportModal();
+        }
+
+        function generateHandsMarkdown(handsArray) {
+            let md = `# Session Cash Game: ${appState.venue}\n**Date:** ${new Date(appState.startTime).toLocaleString('fr-FR')} | **Limites:** ${appState.stakes}\n\n---\n`;
+            handsArray.forEach(h => {
+                md += `### Main #${appState.hands.length - appState.hands.findIndex(x => x.id === h.id)} (${h.timestamp} - ${h.tableSize}max)\n#### Joueurs\n`;
+                h.players.forEach(p => { md += `- **${p.position}** - ${p.alias} (${p.profile}) ${p.isHero ? '[HERO]' : ''} ${p.cards ? '-> Cartes: '+p.cards : ''}\n`; });
+                md += `\n#### Action\n- **Preflop:** ${formatActionString(h.actions_logs?.preflop).replace(/<[^>]*>?/gm, '')}\n`;
+                if(h.board.flop) md += `- **Flop** [${h.board.flop}]: ${formatActionString(h.actions_logs?.flop).replace(/<[^>]*>?/gm, '')}\n`;
+                if(h.board.turn) md += `- **Turn** [${h.board.turn}]: ${formatActionString(h.actions_logs?.turn).replace(/<[^>]*>?/gm, '')}\n`;
+                if(h.board.river) md += `- **River** [${h.board.river}]: ${formatActionString(h.actions_logs?.river).replace(/<[^>]*>?/gm, '')}\n`;
+                if(h.pot) md += `\n- **Pot final:** ${h.pot}€\n`;
+                if(h.tells.length > 0) md += `- **Tells:** ${h.tells.join(', ')}\n`;
+                md += `- **Conclusion:** ${h.conclusion}\n${h.notes ? `- **Notes:** ${h.notes}\n` : ''}\n`;
+            });
+            return md;
+        }
+
+        function generateHandsCSV(handsArray) {
+            const escapeCSV = (str) => { if(!str) return ''; const s = String(str); return s.includes(',') || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s; };
+            const headers = ['ID', 'Date', 'Lieu', 'Limites', 'Table', 'Joueurs', 'Preflop', 'FlopAction', 'TurnAction', 'RiverAction', 'Flop', 'Turn', 'River', 'Pot', 'Tells', 'Conclusion', 'Notes'];
+            let csv = headers.join(',') + '\n';
+            handsArray.forEach(h => {
+                const playersStr = h.players.map(p => `${p.position}:${p.alias}(${p.cards||'?'})`).join(' | ');
+                const row = [ h.id, h.timestamp, h.venue, h.stakes, h.tableSize+'max', playersStr, formatActionString(h.actions_logs?.preflop).replace(/<[^>]*>?/gm, ''), formatActionString(h.actions_logs?.flop).replace(/<[^>]*>?/gm, ''), formatActionString(h.actions_logs?.turn).replace(/<[^>]*>?/gm, ''), formatActionString(h.actions_logs?.river).replace(/<[^>]*>?/gm, ''), h.board.flop, h.board.turn, h.board.river, h.pot, h.tells.join('; '), h.conclusion, h.notes ].map(escapeCSV);
+                csv += row.join(',') + '\n';
+            });
+            return csv;
+        }
+
+        function renderCarnet() {
+            const container = document.getElementById('carnet-list'); const search = document.getElementById('search-carnet').value.toLowerCase().trim();
+            container.innerHTML = '';
+            const filtered = knownPlayersDB.filter(p => p.alias.toLowerCase().includes(search)).sort((a,b) => (b.handsSeen || 0) - (a.handsSeen || 0));
+            if(filtered.length === 0) { container.innerHTML = '<p class="text-slate-500 text-center py-4 italic">Aucun joueur trouvé.</p>'; return; }
+
+            filtered.forEach(p => {
+                const tagsHtml = (p.tags || []).map(t => `<span class="bg-blue-900/50 text-blue-300 text-[9px] px-1.5 py-0.5 rounded border border-blue-800">${t}</span>`).join('');
+                const div = document.createElement('div'); div.className = "bg-slate-800 p-3 rounded-lg border border-slate-700 shadow";
+                div.innerHTML = `
+                    <div class="flex justify-between items-start mb-2">
+                        <div><div class="font-bold text-white text-base">${p.alias}</div><div class="text-[10px] text-slate-400 mt-0.5">${p.handsSeen || 0} mains vues</div></div>
+                        ${getProfileBadge(p.profile)}
+                    </div>
+                    ${tagsHtml ? `<div class="flex flex-wrap gap-1 mb-2">${tagsHtml}</div>` : ''}
+                    ${p.observations ? `<div class="bg-slate-900 p-2 rounded mb-1 text-xs text-slate-300 font-mono leading-tight whitespace-pre-line"><span class="text-yellow-500 font-bold block mb-1">Vu:</span>${p.observations}</div>` : ''}
+                    ${p.adaptations ? `<div class="bg-slate-900 p-2 rounded text-xs text-slate-300 font-mono leading-tight whitespace-pre-line"><span class="text-emerald-500 font-bold block mb-1">Adapt:</span>${p.adaptations}</div>` : ''}
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function exportCarnetCSV() {
+            if(knownPlayersDB.length === 0) { showToast("Carnet vide !"); return; }
+            const escapeCSV = (str) => { if(!str) return ''; const s = String(str); return s.includes(',') || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s; };
+            const headers = ['ID', 'Alias', 'Profil', 'MainsVues', 'Tags', 'Observations', 'Adaptations']; let csv = headers.join(',') + '\n';
+            knownPlayersDB.forEach(p => { const row = [ p.id, p.alias, p.profile, p.handsSeen, (p.tags || []).join('; '), p.observations || '', p.adaptations || '' ].map(escapeCSV); csv += row.join(',') + '\n'; });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' }); const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = `Carnet_CashGame.csv`;
+            document.body.appendChild(link); link.click(); document.body.removeChild(link); showToast("Carnet téléchargé !");
+        }
+
+        function handleImportCarnet(event) {
+            const file = event.target.files[0]; if (!file) return; const reader = new FileReader();
+            reader.onload = function(e) { parseCarnetCSV(e.target.result); document.getElementById('import-carnet-file').value = ""; }; reader.readAsText(file);
+        }
+
+        function parseCarnetCSV(csvText) {
+            try {
+                const rows = []; let row = []; let inQuotes = false; let currentVal = '';
+                for(let i = 0; i < csvText.length; i++) {
+                    const char = csvText[i]; const nextChar = csvText[i+1];
+                    if(char === '"' && inQuotes && nextChar === '"') { currentVal += '"'; i++; } 
+                    else if (char === '"') { inQuotes = !inQuotes; } 
+                    else if (char === ',' && !inQuotes) { row.push(currentVal); currentVal = ''; } 
+                    else if ((char === '\n' || char === '\r') && !inQuotes) { if(char === '\r' && nextChar === '\n') i++; row.push(currentVal); rows.push(row); row = []; currentVal = ''; } 
+                    else currentVal += char;
+                }
+                if(currentVal || row.length > 0) { row.push(currentVal); rows.push(row); }
+                if(rows.length <= 1) return;
+                const headers = rows[0].map(h => h.trim().toLowerCase()); let importedCount = 0;
+                for(let i = 1; i < rows.length; i++) {
+                    if(rows[i].length < 2) continue; const p = {};
+                    rows[i].forEach((val, idx) => {
+                        const h = headers[idx];
+                        if(h === 'id') p.id = parseInt(val) || Date.now() + i; else if(h === 'alias') p.alias = val; else if(h === 'profil') p.profile = val;
+                        else if(h === 'mainsvues') p.handsSeen = parseInt(val) || 0; else if(h === 'tags') p.tags = val ? val.split(';').map(t => t.trim()).filter(t => t) : [];
+                        else if(h === 'observations') p.observations = val; else if(h === 'adaptations') p.adaptations = val;
+                    });
+                    if(p.alias) {
+                        const existingIdx = knownPlayersDB.findIndex(k => k.alias.toLowerCase() === p.alias.toLowerCase());
+                        if(existingIdx >= 0) knownPlayersDB[existingIdx] = { ...knownPlayersDB[existingIdx], ...p }; else { if(!p.id) p.id = Date.now() + Math.random(); knownPlayersDB.push(p); }
+                        importedCount++;
+                    }
+                }
+                saveKnownPlayersDB(); renderCarnet(); showToast(`${importedCount} profils importés !`);
+            } catch (err) { alert("Erreur lors de la lecture du CSV"); }
+        }
+
+        function copyToClipboard(text, successMsg = "Copié !") {
+            if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+            else fallbackCopy(text, successMsg);
+        }
+        function fallbackCopy(text, successMsg) {
+            const textArea = document.createElement("textarea"); textArea.value = text; textArea.style.position = "fixed"; document.body.appendChild(textArea);
+            textArea.focus(); textArea.select(); try { document.execCommand('copy'); showToast(successMsg); } catch (err) {} document.body.removeChild(textArea);
+        }
+
+        function clearAllData() {
+            if(confirm("Fin de la session ? Cela effacera les mains et réinitialisera la session. Votre carnet de Regs sera conservé.")) {
+                localStorage.removeItem('pokerCGTrackerState_v4');
+                appState.hands = []; appState.players = []; appState.heroSeat = null; appState.buyin = null; appState.rebuy = null; appState.cashout = null; appState.profit = null; appState.startTime = ""; appState.endTime = "";
+                appState.seatCount = 9;
+                ensurePlayersMatchSeatCount(); saveStateToLocal(); initApp(); switchTab('view-session', document.querySelectorAll('.nav-item')[0]);
+                showToast("Nouvelle Session");
+            }
+        }
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
